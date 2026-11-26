@@ -8,6 +8,7 @@ export default function OrderNotifications() {
   const { user, loading } = useAuth();
   const eligible = !loading && ['cashier', 'superadmin'].includes(user?.role);
   const audio = useRef(null);
+  const speech = useRef(null);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState(null);
 
@@ -18,7 +19,7 @@ export default function OrderNotifications() {
     let latestId = null;
     const controller = new AbortController();
 
-    const play = () => {
+    const playChime = () => {
       const context = audio.current;
       if (!context || context.state !== 'running') return;
       [784, 988, 1175].forEach((frequency, index) => {
@@ -34,6 +35,36 @@ export default function OrderNotifications() {
         oscillator.start(start);
         oscillator.stop(start + 0.5);
       });
+    };
+
+    const play = () => {
+      if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+        playChime();
+        return;
+      }
+      // Keep a reference until playback ends (needed by some browsers).
+      if (speech.current) return;
+      const utterance = new SpeechSynthesisUtterance('Orderan Baru Diterima');
+      utterance.lang = 'id-ID';
+      const voices = window.speechSynthesis.getVoices();
+      const voice = voices.find((item) => item.lang.replace('_', '-').toLowerCase() === 'id-id')
+        || voices.find((item) => item.lang.toLowerCase().startsWith('id'));
+      if (voice) utterance.voice = voice;
+      utterance.rate = 0.9;
+      utterance.volume = 1;
+      utterance.onend = () => { speech.current = null; };
+      utterance.onerror = () => {
+        speech.current = null;
+        if (!stopped) playChime();
+      };
+      speech.current = utterance;
+      try {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        speech.current = null;
+        playChime();
+      }
     };
 
     const unlock = (event) => {
@@ -88,6 +119,8 @@ export default function OrderNotifications() {
       window.removeEventListener('orders:enable-sound', unlock);
       audio.current?.close().catch(() => {});
       audio.current = null;
+      if (speech.current) window.speechSynthesis?.cancel();
+      speech.current = null;
     };
   }, [eligible, user?.id]);
 
@@ -95,7 +128,7 @@ export default function OrderNotifications() {
   return (
     <div className="fixed bottom-4 right-4 z-[60] max-w-[calc(100vw-2rem)] space-y-2 print:hidden">
         <button type="button" onClick={() => window.dispatchEvent(new Event('orders:enable-sound'))}
-          title="Klik untuk mengaktifkan dan tes bunyi notifikasi pesanan"
+          title={'Klik untuk tes suara: "Orderan Baru Diterima"'}
           className="flex items-center gap-2 rounded-xl bg-coffee-900 px-4 py-3 text-sm text-white shadow-lg">
           <Volume2 size={18} /> {ready ? 'Suara aktif · Tes suara' : 'Aktifkan suara pesanan'}
         </button>
