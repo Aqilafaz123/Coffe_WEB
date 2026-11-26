@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import OrderNotifications from './components/OrderNotifications';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
 import ChangePassword from './pages/ChangePassword';
@@ -38,6 +39,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <OrderNotifications />
         <CartProvider>
           <Routes>
             <Route path="/" element={<Home />} />

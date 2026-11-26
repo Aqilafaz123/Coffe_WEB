@@ -141,6 +141,10 @@ export default function CashierOrders() {
   }, [filter]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
+  useEffect(() => {
+    window.addEventListener('orders:received', fetchOrders);
+    return () => window.removeEventListener('orders:received', fetchOrders);
+  }, [fetchOrders]);
 
   const updateStatus = async (orderId, status) => {
     await api.patch(`/orders/${orderId}/status`, { status });

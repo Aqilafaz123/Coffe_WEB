@@ -20,7 +20,10 @@ export default function AdminOrders() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get('/orders').then((r) => setOrders(r.data)).finally(() => setLoading(false));
+    const refresh = () => api.get('/orders').then((r) => setOrders(r.data)).finally(() => setLoading(false));
+    refresh();
+    window.addEventListener('orders:received', refresh);
+    return () => window.removeEventListener('orders:received', refresh);
   }, []);
 
   const updateStatus = async (orderId, status) => {
