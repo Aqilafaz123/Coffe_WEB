@@ -36,13 +36,21 @@ export default function OrderNotifications() {
       });
     };
 
-    const unlock = () => {
+    const unlock = (event) => {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return;
       try {
-        if (!audio.current) audio.current = new AudioContext();
+        if (!audio.current) {
+          audio.current = new AudioContext();
+          audio.current.onstatechange = () => {
+            if (!stopped) setReady(audio.current?.state === 'running');
+          };
+        }
         audio.current.resume().then(() => {
-          if (!stopped) setReady(audio.current?.state === 'running');
+          if (!stopped) {
+            setReady(audio.current?.state === 'running');
+            if (event.type === 'orders:enable-sound') play();
+          }
         }).catch(() => {});
       } catch { /* The activation button remains available for retry. */ }
     };
@@ -86,12 +94,11 @@ export default function OrderNotifications() {
   if (!eligible) return null;
   return (
     <div className="fixed bottom-4 right-4 z-[60] max-w-[calc(100vw-2rem)] space-y-2 print:hidden">
-      {!ready && (
         <button type="button" onClick={() => window.dispatchEvent(new Event('orders:enable-sound'))}
+          title="Klik untuk mengaktifkan dan tes bunyi notifikasi pesanan"
           className="flex items-center gap-2 rounded-xl bg-coffee-900 px-4 py-3 text-sm text-white shadow-lg">
-          <Volume2 size={18} /> Aktifkan suara pesanan
+          <Volume2 size={18} /> {ready ? 'Suara aktif · Tes suara' : 'Aktifkan suara pesanan'}
         </button>
-      )}
       {notice && (
         <div role="status" className="flex items-start gap-3 rounded-xl border border-coffee-200 bg-white p-4 text-coffee-900 shadow-lg">
           <Bell size={20} className="shrink-0" />
