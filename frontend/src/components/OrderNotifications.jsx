@@ -8,9 +8,9 @@ export default function OrderNotifications() {
   const { user, loading } = useAuth();
   const eligible = !loading && ['cashier', 'superadmin'].includes(user?.role);
   const audio = useRef(null);
-  const speech = useRef(null);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [soundError, setSoundError] = useState('');
 
   useEffect(() => {
     if (!eligible) return;
@@ -19,72 +19,28 @@ export default function OrderNotifications() {
     let latestId = null;
     const controller = new AbortController();
 
-    const playChime = () => {
-      const context = audio.current;
-      if (!context || context.state !== 'running') return;
-      [784, 988, 1175].forEach((frequency, index) => {
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        const start = context.currentTime + index * 0.2;
-        oscillator.frequency.value = frequency;
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(0.25, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-        oscillator.start(start);
-        oscillator.stop(start + 0.5);
-      });
-    };
+    const player = new Audio(`${import.meta.env.BASE_URL}audio/order-baru.wav`);
+    player.preload = 'auto';
+    audio.current = player;
 
-    const play = () => {
-      if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
-        playChime();
-        return;
-      }
-      // Keep a reference until playback ends (needed by some browsers).
-      if (speech.current) return;
-      const utterance = new SpeechSynthesisUtterance('Orderan Baru Diterima');
-      utterance.lang = 'id-ID';
-      const voices = window.speechSynthesis.getVoices();
-      const voice = voices.find((item) => item.lang.replace('_', '-').toLowerCase() === 'id-id')
-        || voices.find((item) => item.lang.toLowerCase().startsWith('id'));
-      if (voice) utterance.voice = voice;
-      utterance.rate = 0.9;
-      utterance.volume = 1;
-      utterance.onend = () => { speech.current = null; };
-      utterance.onerror = () => {
-        speech.current = null;
-        if (!stopped) playChime();
-      };
-      speech.current = utterance;
+    const play = async () => {
+      if (!player.paused) return;
+      player.currentTime = 0;
       try {
-        window.speechSynthesis.resume();
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        speech.current = null;
-        playChime();
-      }
-    };
-
-    const unlock = (event) => {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) return;
-      try {
-        if (!audio.current) {
-          audio.current = new AudioContext();
-          audio.current.onstatechange = () => {
-            if (!stopped) setReady(audio.current?.state === 'running');
-          };
+        await player.play();
+        if (!stopped) {
+          setReady(true);
+          setSoundError('');
         }
-        audio.current.resume().then(() => {
-          if (!stopped) {
-            setReady(audio.current?.state === 'running');
-            if (event.type === 'orders:enable-sound') play();
-          }
-        }).catch(() => {});
-      } catch { /* The activation button remains available for retry. */ }
+      } catch {
+        if (!stopped) {
+          setReady(false);
+          setSoundError('Suara belum bisa diputar. Ketuk tombol suara untuk mencoba kembali.');
+        }
+      }
     };
+
+    const unlock = () => { play(); };
 
     const poll = async () => {
       try {
@@ -106,21 +62,17 @@ export default function OrderNotifications() {
       }
     };
 
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
     window.addEventListener('orders:enable-sound', unlock);
     poll();
     return () => {
       stopped = true;
       controller.abort();
       window.clearTimeout(timer);
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
       window.removeEventListener('orders:enable-sound', unlock);
-      audio.current?.close().catch(() => {});
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
       audio.current = null;
-      if (speech.current) window.speechSynthesis?.cancel();
-      speech.current = null;
     };
   }, [eligible, user?.id]);
 
@@ -132,6 +84,7 @@ export default function OrderNotifications() {
           className="flex items-center gap-2 rounded-xl bg-coffee-900 px-4 py-3 text-sm text-white shadow-lg">
           <Volume2 size={18} /> {ready ? 'Suara aktif · Tes suara' : 'Aktifkan suara pesanan'}
         </button>
+      {soundError && <p role="alert" className="max-w-xs rounded-xl bg-white p-3 text-sm text-red-700 shadow-lg">{soundError}</p>}
       {notice && (
         <div role="status" className="flex items-start gap-3 rounded-xl border border-coffee-200 bg-white p-4 text-coffee-900 shadow-lg">
           <Bell size={20} className="shrink-0" />
